@@ -1,0 +1,147 @@
+---
+description: 
+alwaysApply: true
+enabled: true
+updatedAt: 2026-03-04T09:03:35.953Z
+provider: 
+---
+
+# 项目开发历史记录
+
+## 说明
+每次开发输出时，必须在此文件中记录：哪位成员做了什么工作、修改/新建了哪些文件。
+AI Agent 在每次开发任务完成后，**必须更新此文件**，追加本次迭代的工作记录。
+
+---
+
+## 迭代 1：项目初始化 & 核心功能搭建
+
+### PM（组长）工作
+- 项目架构设计：React Native + TypeScript
+- 模块拆分：6 个功能模块 + 6 个页面
+- 制定模块分工表
+
+### 研发成员 A — AI 评分服务模块
+- **负责模块**: `src/modules/ai-service/`
+- **工作内容**:
+  - 实现 `callAIScoring()` AI 评分接口（OpenAI 兼容格式）
+  - 实现本地智能评分降级（文本长度/结构化/关键词/时长分析）
+  - 支持 3 次重试 + 自动降级
+  - AI 配置持久化（AsyncStorage）
+- **修改文件**:
+  - `src/modules/ai-service/index.ts`（新建）
+
+### 研发成员 B — 语音交互模块
+- **负责模块**: `src/modules/voice/`
+- **工作内容**:
+  - 实现语音识别接口（讯飞原生 SDK 预留 + 模拟模式）
+  - 实现 TTS 文字转语音（系统 TTS 预留 + 模拟模式）
+  - Whisper API 配置预留
+- **修改文件**:
+  - `src/modules/voice/index.ts`（新建）
+
+### 研发成员 C — UI 页面（练习页 + 设置页）
+- **负责模块**: `src/screens/PracticeScreen.tsx`, `src/screens/SettingsScreen.tsx`
+- **工作内容**:
+  - 练习页完整流程（权限检查→引导语→语音录入→AI评分→结果展示）
+  - 设置页（昵称/职级/公司类型 + AI 服务配置）
+- **修改文件**:
+  - `src/screens/PracticeScreen.tsx`（新建）
+  - `src/screens/SettingsScreen.tsx`（新建）
+
+### 研发成员 D — 场景逻辑 & Prompt 模板
+- **负责模块**: `src/modules/scenario/`
+- **工作内容**:
+  - 4 大场景 x 5 个职级 = 20 套 Prompt 模板
+  - AI 反馈 JSON 解析 + 容错
+  - 引导语生成
+- **修改文件**:
+  - `src/modules/scenario/index.ts`（新建）
+
+### 研发成员 E — 数据存储 & 权限管理
+- **负责模块**: `src/modules/storage/`, `src/modules/permission/`
+- **工作内容**:
+  - 练习记录 CRUD（AsyncStorage + 内存缓存）
+  - 统计功能（总次数/平均分/各维度均分）
+  - 麦克风/语音识别权限管理（iOS + Android）
+- **修改文件**:
+  - `src/modules/storage/index.ts`（新建）
+  - `src/modules/permission/index.ts`（新建）
+
+### 研发成员 F — UI 页面（首页 + 历史 + 个人中心 + 复盘）
+- **负责模块**: `src/screens/HomeScreen.tsx`, `src/screens/HistoryScreen.tsx`, `src/screens/ProfileScreen.tsx`, `src/screens/ReviewScreen.tsx`
+- **工作内容**:
+  - 首页场景选择卡片 + 统计概览
+  - 历史记录列表 + 详情复盘页
+  - 个人中心统计仪表盘
+- **修改文件**:
+  - `src/screens/HomeScreen.tsx`（新建）
+  - `src/screens/HistoryScreen.tsx`（新建）
+  - `src/screens/ProfileScreen.tsx`（新建）
+  - `src/screens/ReviewScreen.tsx`（新建）
+
+### 公共文件
+- `src/App.tsx` — 导航配置（PM 审批）
+- `src/types/index.ts` — 全局类型定义（PM 审批）
+- `src/screens/index.ts` — 页面导出汇总
+- `src/modules/user-config/index.ts` — 用户配置模块
+
+---
+
+## 迭代 2：AI 评分服务调通 & Bug 修复
+
+### 研发成员 A — AI 服务修复
+- **工作内容**:
+  - 将 `fetch` 改为 `XMLHttpRequest`（绕过 iOS NSURLSession 对 Host 头干扰）
+  - 讯飞星火 HMAC 签名问题无法在 RN iOS 解决，改为推荐硅基流动
+- **修改文件**:
+  - `src/modules/ai-service/index.ts`（修改：xhrRequest 替代 fetchWithTimeout）
+
+### 研发成员 B — Voice 模块修复
+- **工作内容**:
+  - 去掉 `expo-speech` / `react-native-tts` 动态 require（Metro 编译期崩溃）
+  - 改为纯模拟 TTS 模式
+- **修改文件**:
+  - `src/modules/voice/index.ts`（修改：getSystemTTS 注释掉 require）
+
+### 研发成员 C — 设置页更新
+- **工作内容**:
+  - AI 预设从讯飞星火改为硅基流动(免费)
+  - 默认模型改为 `Qwen/Qwen2.5-7B-Instruct`
+  - 提示文字更新为硅基流动注册说明
+- **修改文件**:
+  - `src/screens/SettingsScreen.tsx`（修改：AI_PRESETS、默认值、提示文字）
+
+---
+
+## 迭代 3：真实语音识别（录音 + Whisper API）— 已完成
+
+### 模块分工（PM 分配）
+
+| 模块名称 | 负责人 | 模块描述 | 依赖模块 | 优先级 |
+|---------|--------|---------|---------|--------|
+| 录音功能 | 研发成员-B | 安装 react-native-audio-recorder-player，实现录音/停止/获取文件 | 无 | P0 |
+| Whisper API 对接 | 研发成员-B | 在 voice 模块中实现音频文件上传到硅基流动 Whisper API 转文字 | 录音功能 | P0 |
+| 设置页同步配置 | 研发成员-C | 设置页保存时同步 Whisper 配置，App 启动时加载 | 无 | P1 |
+
+### 研发成员 B — 真实录音 + Whisper API 转文字
+- **工作内容**:
+  - 安装 `react-native-audio-recorder-player` 依赖
+  - 实现 `startRecognition()` 真实录音模式（有 Whisper API Key 时自动启用）
+  - 实现 `stopRecognition()` 停止录音 → 上传音频 → Whisper API 转文字
+  - 新增 `callWhisperAPI()` 函数：XMLHttpRequest + FormData 上传音频到硅基流动
+  - 录音过程中实时回调录音时长显示
+  - 录音失败时降级到模拟文本
+  - Whisper 默认配置：硅基流动 `FunAudioLLM/SenseVoiceSmall`（免费模型）
+- **修改文件**:
+  - `src/modules/voice/index.ts`（修改：新增录音+Whisper逻辑，import AudioRecorderPlayer）
+  - `package.json`（新增依赖：react-native-audio-recorder-player）
+
+### 研发成员 C — 设置页 + App 启动同步 Whisper 配置
+- **工作内容**:
+  - 设置页保存时自动同步 Whisper 配置（复用 AI 评分的 API Key 和 baseURL）
+  - App 启动时加载已保存的 AI 配置并同步到 Whisper
+  - 保存提示文字更新（AI评分 + 语音识别已启用）
+- **修改文件**:
+  - `src/screens/SettingsScreen.tsx`（修改：import setWhisperConfig，handleSave 增加 Whisper 同步）
+  - `src/App.tsx`（修改：import setWhisperConfig，启动时同步 Whisper 配置）（PM 审批公共文件）

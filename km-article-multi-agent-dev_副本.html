@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Agent 协作开发实践：用 CodeBuddy Rule 机制组建 AI 研发团队</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    line-height: 1.8;
+    color: #333;
+    background: #f5f5f5;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 20px;
+  }
+  .article-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 60px 40px;
+    border-radius: 16px;
+    margin-bottom: 40px;
+    position: relative;
+    overflow: hidden;
+  }
+  .article-header::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -20%;
+    width: 400px;
+    height: 400px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 50%;
+  }
+  .article-header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    position: relative;
+    z-index: 1;
+  }
+  .article-header .subtitle {
+    font-size: 16px;
+    opacity: 0.9;
+    position: relative;
+    z-index: 1;
+  }
+  .article-header .meta {
+    margin-top: 20px;
+    font-size: 13px;
+    opacity: 0.7;
+    position: relative;
+    z-index: 1;
+  }
+  .section { 
+    background: white; 
+    border-radius: 12px; 
+    padding: 32px; 
+    margin-bottom: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  h2 {
+    font-size: 22px;
+    color: #1a1a2e;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 3px solid #667eea;
+    display: inline-block;
+  }
+  h3 {
+    font-size: 18px;
+    color: #333;
+    margin: 24px 0 12px;
+  }
+  p { margin-bottom: 16px; font-size: 15px; }
+  .highlight-box {
+    background: linear-gradient(135deg, #f0f4ff 0%, #e8eeff 100%);
+    border-left: 4px solid #667eea;
+    padding: 20px 24px;
+    border-radius: 0 8px 8px 0;
+    margin: 20px 0;
+  }
+  .highlight-box.warning {
+    background: linear-gradient(135deg, #fff8e1 0%, #fff3cd 100%);
+    border-left-color: #ffc107;
+  }
+  .highlight-box.success {
+    background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+    border-left-color: #4caf50;
+  }
+  .highlight-box.danger {
+    background: linear-gradient(135deg, #fce4ec 0%, #ffcdd2 100%);
+    border-left-color: #f44336;
+  }
+  .image-placeholder {
+    background: linear-gradient(135deg, #fafafa 0%, #f0f0f0 100%);
+    border: 2px dashed #ccc;
+    border-radius: 12px;
+    padding: 30px;
+    margin: 24px 0;
+    text-align: center;
+  }
+  .image-placeholder .label {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .image-placeholder .prompt {
+    font-size: 12px;
+    color: #999;
+    font-style: italic;
+    background: white;
+    padding: 12px;
+    border-radius: 8px;
+    text-align: left;
+    margin-top: 12px;
+  }
+  .image-placeholder .prompt strong {
+    color: #667eea;
+  }
+  code {
+    background: #f4f4f8;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #e83e8c;
+    font-family: 'Menlo', 'Monaco', monospace;
+  }
+  pre {
+    background: #1e1e2e;
+    color: #cdd6f4;
+    padding: 20px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 16px 0;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  pre code { background: none; color: inherit; padding: 0; }
+  .tag {
+    display: inline-block;
+    background: #667eea;
+    color: white;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    margin-right: 6px;
+    margin-bottom: 6px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 14px;
+  }
+  th {
+    background: #667eea;
+    color: white;
+    padding: 10px 12px;
+    text-align: left;
+  }
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #eee;
+  }
+  tr:hover td { background: #f8f9ff; }
+  .comparison {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 20px 0;
+  }
+  .comparison .col {
+    padding: 20px;
+    border-radius: 8px;
+  }
+  .comparison .col.old {
+    background: #fff3f3;
+    border: 1px solid #ffcdd2;
+  }
+  .comparison .col.new {
+    background: #f1f8e9;
+    border: 1px solid #c5e1a5;
+  }
+  .comparison .col h4 {
+    margin-bottom: 12px;
+    font-size: 15px;
+  }
+  .comparison .col ul {
+    padding-left: 20px;
+    font-size: 14px;
+  }
+  .comparison .col li { margin-bottom: 6px; }
+  .flow-diagram {
+    background: #fafafa;
+    border-radius: 12px;
+    padding: 24px;
+    margin: 20px 0;
+    text-align: center;
+    font-size: 14px;
+  }
+  .flow-diagram .step {
+    display: inline-block;
+    background: white;
+    border: 2px solid #667eea;
+    padding: 8px 16px;
+    border-radius: 8px;
+    margin: 4px;
+  }
+  .flow-diagram .arrow {
+    display: inline-block;
+    color: #667eea;
+    font-size: 18px;
+    margin: 0 4px;
+    vertical-align: middle;
+  }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin: 20px 0;
+  }
+  .stat-card {
+    text-align: center;
+    padding: 20px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+  }
+  .stat-card .number {
+    font-size: 32px;
+    font-weight: 700;
+  }
+  .stat-card .desc {
+    font-size: 13px;
+    opacity: 0.9;
+    margin-top: 4px;
+  }
+  .toc {
+    background: #fafafa;
+    padding: 20px 24px;
+    border-radius: 8px;
+    margin-bottom: 24px;
+  }
+  .toc h3 { margin-top: 0; margin-bottom: 12px; }
+  .toc ol { padding-left: 20px; }
+  .toc li { margin-bottom: 6px; font-size: 14px; }
+  .toc a { color: #667eea; text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  .author-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    background: #fafafa;
+    border-radius: 12px;
+    margin-top: 32px;
+  }
+  .author-card .avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 20px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .author-card .info { font-size: 14px; }
+  .author-card .info .name { font-weight: 600; }
+  .rule-card {
+    background: #f8f9ff;
+    border: 1px solid #e0e5ff;
+    border-radius: 8px;
+    padding: 16px;
+    margin: 12px 0;
+  }
+  .rule-card .title {
+    font-weight: 600;
+    color: #667eea;
+    margin-bottom: 8px;
+  }
+  .rule-card ul {
+    padding-left: 20px;
+    font-size: 14px;
+  }
+  .rule-card li { margin-bottom: 4px; }
+  .emoji-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: #667eea;
+    color: white;
+    border-radius: 50%;
+    font-size: 14px;
+    font-weight: 700;
+    margin-right: 8px;
+  }
+  .analogy-box {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    background: linear-gradient(135deg, #f5f0ff 0%, #ede7f6 100%);
+    padding: 20px 24px;
+    border-radius: 12px;
+    margin: 20px 0;
+    border: 1px solid #d1c4e9;
+  }
+  .analogy-box .icon {
+    font-size: 36px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .analogy-box .text { flex: 1; font-size: 14px; }
+  .analogy-box .text strong { display: block; font-size: 16px; margin-bottom: 6px; color: #5e35b1; }
+  .case-block {
+    background: #fafafa;
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin: 16px 0;
+    border: 1px solid #eee;
+  }
+  .case-block .case-title {
+    font-weight: 600;
+    font-size: 14px;
+    color: #667eea;
+    margin-bottom: 8px;
+  }
+  .case-block p { font-size: 14px; margin-bottom: 8px; }
+  .case-block p:last-child { margin-bottom: 0; }
+  .divider {
+    border: none;
+    border-top: 1px dashed #ddd;
+    margin: 28px 0;
+  }
+  .metric-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 10px 0;
+  }
+  .metric-bar .label {
+    width: 120px;
+    font-size: 13px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .metric-bar .bar-bg {
+    flex: 1;
+    height: 24px;
+    background: #f0f0f0;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+  }
+  .metric-bar .bar-fill {
+    height: 100%;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 8px;
+    font-size: 11px;
+    color: white;
+    font-weight: 600;
+  }
+  .key-insight {
+    background: linear-gradient(135deg, #1a1a2e 0%, #2d1b69 100%);
+    color: white;
+    padding: 24px 28px;
+    border-radius: 12px;
+    margin: 20px 0;
+  }
+  .key-insight strong { color: #a5b4fc; }
+  .key-insight p { color: rgba(255,255,255,0.9); }
+</style>
+</head>
+<body>
+
+<!-- ==================== 文章头部 ==================== -->
+<div class="article-header">
+  <h1>Multi-Agent 协作开发实践：用 CodeBuddy Rule 机制组建 AI 研发团队</h1>
+  <div class="subtitle">一套不需要写代码的方法论——通过角色分工和规则约束，让 AI 像真实团队一样有序协作，技术小白也能驾驭复杂项目</div>
+  <div class="meta">
+    <span class="tag">AI 研发效能</span>
+    <span class="tag">Multi-Agent</span>
+    <span class="tag">CodeBuddy</span>
+    <span class="tag">工程实践</span>
+    <span class="tag">React Native</span>
+  </div>
+</div>
+
+<!-- ==================== 导语 ==================== -->
+<div class="section">
+  <p style="font-size: 16px; color: #555; border-left: 4px solid #667eea; padding-left: 16px;">
+    <strong>丨 导语</strong> &nbsp; 当 AI 辅助编程从"单兵作战"进化到"团队协作"，我们发现了一个有趣的现象：<strong>管理 AI 写代码的能力，比自己写代码的能力更重要。</strong>本文分享一套基于 CodeBuddy Rule 机制的 Multi-Agent 协作方法，附完整的 Rule 模板和真实项目案例。即使你不懂编程，也能用这套方法驾驭一个 15 文件的 React Native 项目。
+  </p>
+</div>
+
+<!-- ==================== 目录 ==================== -->
+<div class="section toc">
+  <h3>目录</h3>
+  <ol>
+    <li><a href="#problem">问题：为什么一个 AI 写不好一个项目？</a></li>
+    <li><a href="#idea">思路：真实团队的运作方式给了我灵感</a></li>
+    <li><a href="#arch">方案：8 个 Agent 角色 + Rule 机制</a></li>
+    <li><a href="#rule">核心：Rule 的设计——怎么给 AI 写"岗位手册"</a></li>
+    <li><a href="#case">实证：3 次迭代中的典型场景</a></li>
+    <li><a href="#why">分析：这种模式为什么有效（尤其对非研发人员）</a></li>
+    <li><a href="#compare">对比：单 Agent vs Multi-Agent 六维度</a></li>
+    <li><a href="#pitfall">避坑：我们踩过的 4 个典型问题</a></li>
+    <li><a href="#template">复用：可直接套用的 Rule 模板</a></li>
+    <li><a href="#summary">总结与展望</a></li>
+  </ol>
+</div>
+
+<!-- ==================== 1. 问题 ==================== -->
+<div class="section" id="problem">
+  <h2>一、问题：为什么一个 AI 写不好一个项目？</h2>
+
+  <p>AI 辅助编程已经从"自动补全"进化到了"对话式全量生成代码"。用 CodeBuddy、Cursor 这类工具，一句需求描述就能产出完整的代码文件。这对于简单脚本和小型项目很好用，但当项目规模到了 10+ 文件、3+ 功能模块时，一个严重的系统性问题会出现：</p>
+
+  <div class="analogy-box">
+    <div class="icon">🏗️</div>
+    <div class="text">
+      <strong>类比：让一个人同时盖整栋楼</strong>
+      想象你请了一个全能工人来盖楼——他会砌墙、也会接水电、也会装修。但如果让他一个人干全部活儿，结果往往是：接水管时把刚砌好的墙砸了、布电线时踩坏了刚铺的地板、刷漆时忘记自己在哪个房间装过了。<br><br>
+      <strong>这正是单 AI Agent 模式的写照。</strong>
+    </div>
+  </div>
+
+  <p>具体来说，单 Agent 模式有三个结构性缺陷：</p>
+
+  <div class="highlight-box danger">
+    <ul style="padding-left: 20px;">
+      <li><strong>无边界意识</strong> — 修复模块 A 的 Bug 时，AI 可能顺手改了模块 B 的代码，引入新问题</li>
+      <li><strong>上下文溢出</strong> — AI 需要同时记住所有文件的细节，context window 超载后开始"遗忘"和"幻觉"</li>
+      <li><strong>职责不清</strong> — 所有代码混在一起，出了 Bug 无法判断该修改哪个部分</li>
+    </ul>
+  </div>
+
+  <p>在我们的实际项目中（一个 React Native 表达力训练 App，15 个源码文件），单 Agent 模式下每次修 Bug 平均会引入 2~3 个新问题，陷入"打地鼠"式的恶性循环。</p>
+
+  <p>对于不懂代码的使用者来说，这种情况更为致命——<strong>你无法判断 AI 的修改是否合理、影响范围有多大</strong>，只能被动接受然后祈祷它别出新问题。</p>
+
+  <div class="image-placeholder">
+    <div class="label">【配图 1：单 Agent 的"改A坏B"困境】</div>
+    <div class="prompt">
+      <strong>AI 生图 Prompt：</strong>Split illustration, left side shows one robot overwhelmed juggling 15 code files with some catching fire and tangled red dependency lines, right side shows a well-organized team of 8 specialized robots each calmly holding one module in their designated workspace, center dividing line with "VS" text, clean flat illustration style, tech company vibe, left side chaotic red/grey tones, right side orderly purple/blue tones, 16:9 ratio
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 2. 思路 ==================== -->
+<div class="section" id="idea">
+  <h2>二、思路：真实团队的运作方式给了我灵感</h2>
+
+  <p>解决方案其实不在技术里，而在管理里。</p>
+
+  <p>回想一下真实的软件研发团队是怎么工作的：PM 拆需求、多个研发各写各的模块、公共文件改动需要审批、QA 做测试验收。<strong>每个人只负责自己的部分，靠流程和规范保证整体一致性。</strong></p>
+
+  <p>这本质上就是一个 Multi-Agent 系统——多个独立的执行者，通过规则和流程协调，完成一个共同目标。</p>
+
+  <div class="key-insight">
+    <p><strong>核心洞察：</strong>CodeBuddy 的 Rule 机制，让我们可以为同一个 AI 赋予不同的角色身份和行为边界。切换 Rule 就像切换"人格"——同一个 AI，在 PM Rule 下会拆需求做审核，在研发 A Rule 下只修改 AI 服务模块，在 QA Rule 下只做测试不写业务代码。</p>
+  </div>
+
+  <p>这不是简单的 Prompt 技巧，而是一套完整的<strong>角色系统 + 权限管控 + 记忆机制</strong>：</p>
+
+  <div class="flow-diagram">
+    <div class="step">需求输入</div>
+    <span class="arrow">→</span>
+    <div class="step" style="background:#667eea;color:white;">PM Agent<br><small>拆分模块、排期</small></div>
+    <span class="arrow">→</span>
+    <div class="step">研发 A~F Agent<br><small>模块隔离开发</small></div>
+    <span class="arrow">→</span>
+    <div class="step" style="background:#4caf50;color:white;">QA Agent<br><small>测试验收</small></div>
+    <span class="arrow">→</span>
+    <div class="step">交付</div>
+  </div>
+
+  <div class="analogy-box">
+    <div class="icon">🎯</div>
+    <div class="text">
+      <strong>给非研发同学的直观理解</strong>
+      你不需要懂代码。你需要做的事情和"管理一个团队"完全一样：<strong>拆任务、分工、设规矩、做验收</strong>。唯一的区别是，你的团队成员是 AI，而"规矩"写在 Rule 文件里。<br><br>
+      Rule 文件的本质就是一份《岗位手册》——用自然语言写，告诉 AI "你是谁、你负责什么、你不能碰什么"。完全不需要编程语法。
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 3. 方案 ==================== -->
+<div class="section" id="arch">
+  <h2>三、方案：8 个 Agent 角色 + Rule 机制</h2>
+
+  <p>我们以实际开发的「表达力训练 App」（React Native + TypeScript）为案例。这个 App 的功能包括：语音录入、AI 评分、多场景模板、练习历史、个人统计。我们将其拆分为以下 Agent 配置：</p>
+
+  <table>
+    <tr>
+      <th>角色</th>
+      <th>Rule 文件</th>
+      <th>核心职责</th>
+      <th>文件边界（铁律）</th>
+    </tr>
+    <tr>
+      <td><strong>PM / 组长</strong></td>
+      <td><code>agent-pm-lead.mdc</code></td>
+      <td>模块拆分、任务分配、代码审核、跨模块协调</td>
+      <td>只有 PM 能批准公共文件修改</td>
+    </tr>
+    <tr>
+      <td><strong>研发 A</strong></td>
+      <td><code>agent-dev-a.mdc</code></td>
+      <td>AI 评分服务</td>
+      <td>仅限 <code>src/modules/ai-service/</code></td>
+    </tr>
+    <tr>
+      <td><strong>研发 B</strong></td>
+      <td><code>agent-dev-b.mdc</code></td>
+      <td>语音交互（录音 + Whisper API）</td>
+      <td>仅限 <code>src/modules/voice/</code></td>
+    </tr>
+    <tr>
+      <td><strong>研发 C</strong></td>
+      <td><code>agent-dev-c.mdc</code></td>
+      <td>练习页 + 设置页 UI</td>
+      <td>仅限 <code>PracticeScreen.tsx</code> / <code>SettingsScreen.tsx</code></td>
+    </tr>
+    <tr>
+      <td><strong>研发 D</strong></td>
+      <td><code>agent-dev-d.mdc</code></td>
+      <td>场景逻辑 & 20 套 Prompt 模板</td>
+      <td>仅限 <code>src/modules/scenario/</code></td>
+    </tr>
+    <tr>
+      <td><strong>研发 E</strong></td>
+      <td><code>agent-dev-e.mdc</code></td>
+      <td>数据存储 & 权限管理</td>
+      <td>仅限 <code>storage/</code> 和 <code>permission/</code></td>
+    </tr>
+    <tr>
+      <td><strong>研发 F</strong></td>
+      <td><code>agent-dev-f.mdc</code></td>
+      <td>首页/历史/个人中心/复盘 4 个页面</td>
+      <td>仅限对应的 4 个 Screen 文件</td>
+    </tr>
+    <tr>
+      <td><strong>QA</strong></td>
+      <td><code>agent-qa.mdc</code></td>
+      <td>测试用例编写、新功能+回归测试</td>
+      <td>不写业务代码，只做测试和报告</td>
+    </tr>
+  </table>
+
+  <div class="stat-grid">
+    <div class="stat-card">
+      <div class="number">8</div>
+      <div class="desc">Agent 角色</div>
+    </div>
+    <div class="stat-card">
+      <div class="number">15</div>
+      <div class="desc">源码文件</div>
+    </div>
+    <div class="stat-card">
+      <div class="number">3</div>
+      <div class="desc">完成迭代</div>
+    </div>
+    <div class="stat-card">
+      <div class="number">0</div>
+      <div class="desc">跨模块冲突</div>
+    </div>
+  </div>
+
+  <div class="image-placeholder">
+    <div class="label">【配图 2：团队组织架构与模块归属】</div>
+    <div class="prompt">
+      <strong>AI 生图 Prompt：</strong>Organization chart infographic showing an AI development team structure, center is "PM/Lead" node in purple with a crown icon, connected to 6 "Developer A-F" nodes in blue forming a circle and 1 "QA" node in green, each developer node has a small icon representing their module (brain/AI, microphone, screen, document, database, home) and labeled with their file scope, arrows show reporting lines to PM, modern flat design, white background, clean lines, 16:9 ratio
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 4. Rule 设计 ==================== -->
+<div class="section" id="rule">
+  <h2>四、核心：Rule 的设计——怎么给 AI 写"岗位手册"</h2>
+
+  <p>Rule 是整个方案的灵魂。每个 Agent 一个 <code>.mdc</code> 文件，存放在 <code>.codebuddy/rules/</code> 目录下。</p>
+
+  <pre><code>.codebuddy/rules/
+├── agent-pm-lead.mdc      # PM 组长
+├── agent-dev-a.mdc        # 研发 A（AI 服务）
+├── agent-dev-b.mdc        # 研发 B（语音）
+├── agent-dev-c.mdc        # 研发 C（练习页+设置页）
+├── agent-dev-d.mdc        # 研发 D（场景 Prompt）
+├── agent-dev-e.mdc        # 研发 E（存储+权限）
+├── agent-dev-f.mdc        # 研发 F（4 个页面）
+├── agent-qa.mdc           # QA
+└── dev-history.mdc        # 开发历史（always 生效）</code></pre>
+
+  <h3>4.1 研发成员 Rule 的三大核心约束</h3>
+
+  <div class="rule-card">
+    <div class="title">约束一：模块隔离（最高优先级）</div>
+    <ul>
+      <li><strong>只修改 PM 分配的模块文件</strong> — 这是铁律，任何越界修改视为严重违规</li>
+      <li>发现其他模块 Bug 不能直接改，只能报告给 PM</li>
+      <li>需要改动其他模块的代码，必须向 PM 申请</li>
+      <li>每次提交前检查变更文件列表，确认没有越界</li>
+    </ul>
+  </div>
+
+  <div class="rule-card">
+    <div class="title">约束二：文件归属意识</div>
+    <ul>
+      <li>开发前先确认自己负责的文件清单</li>
+      <li>新建文件只能在自己的模块目录下</li>
+      <li>公共文件（路由表、类型定义）修改需 PM 批准</li>
+    </ul>
+  </div>
+
+  <div class="rule-card">
+    <div class="title">约束三：交付与记录</div>
+    <ul>
+      <li>模块功能代码 + 自测报告（含变更范围确认）</li>
+      <li>完成后必须更新 dev-history 开发历史</li>
+    </ul>
+  </div>
+
+  <h3>4.2 PM Rule 的四大职责</h3>
+
+  <div class="rule-card">
+    <div class="title">PM 是整个 Agent 团队的指挥官</div>
+    <ul>
+      <li><strong>模块拆分</strong> — 接收需求 → 拆解为独立模块 → 输出分工表（含文件归属、依赖关系、优先级）</li>
+      <li><strong>迭代排期</strong> — 先做被依赖方（P0），再做依赖方（P1）</li>
+      <li><strong>代码审核</strong> — 审查代码规范、接口正确性、是否引入不必要耦合</li>
+      <li><strong>跨模块协调</strong> — 识别依赖、解决冲突、审批公共文件修改</li>
+    </ul>
+  </div>
+
+  <h3>4.3 dev-history：解决 AI "失忆"的关键设计</h3>
+
+  <p>我们创建了 <code>dev-history.mdc</code>，设置为 <code>alwaysApply: true</code>（每次对话自动加载）。它记录每次迭代中谁做了什么、改了哪些文件。</p>
+
+  <div class="highlight-box">
+    <strong>为什么这很重要？</strong>AI 的对话窗口有长度限制，长对话或新开对话时，AI 不知道之前做过什么。dev-history 相当于给 AI 装了一块"持久化记忆芯片"——<strong>无论何时开始新对话，AI 都能自动读取完整的项目演进历史</strong>。
+  </div>
+
+  <div class="analogy-box">
+    <div class="icon">📋</div>
+    <div class="text">
+      <strong>类比：项目交接文档</strong>
+      想象一下，如果公司来了个新同事接手你的项目，你会给他什么？一份交接文档——写清楚项目做了什么、谁负责什么、改过哪些东西。dev-history 就是 AI 版的"交接文档"，只不过它是自动更新、永远在线的。
+    </div>
+  </div>
+
+  <div class="image-placeholder">
+    <div class="label">【配图 3：Rule 机制运作示意图】</div>
+    <div class="prompt">
+      <strong>AI 生图 Prompt：</strong>Technical diagram showing a rule-based AI system, center is a glowing brain icon representing AI, surrounded by 8 floating document cards labeled "PM Rule", "Dev-A Rule" through "Dev-F Rule", "QA Rule", each card has a lock icon symbolizing constraints, arrows flow from rules to the AI brain, at the bottom a special golden card labeled "Dev History" with an "always on" badge, color scheme purple blue and white, clean tech illustration, 16:9 ratio
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 5. 实证 ==================== -->
+<div class="section" id="case">
+  <h2>五、实证：3 次迭代中的典型场景</h2>
+
+  <p>理论说得再好不如看实际效果。以下是项目 3 次迭代中的 3 个典型场景，分别展示模块隔离、跨模块 Bug 修复、跨模块协调的实际效果。</p>
+
+  <h3>场景 1：首次迭代——6 人并行，零冲突</h3>
+
+  <p>PM 将需求拆解为 6 个独立模块后，6 个研发 Agent 各自完成自己的部分：</p>
+
+  <table>
+    <tr><th>研发</th><th>模块</th><th>关键输出</th><th>修改文件数</th></tr>
+    <tr><td>A</td><td>AI 评分服务</td><td><code>callAIScoring()</code>、本地降级、3 次重试</td><td>1</td></tr>
+    <tr><td>B</td><td>语音交互</td><td>语音识别接口、TTS、Whisper 预留</td><td>1</td></tr>
+    <tr><td>C</td><td>练习页+设置页</td><td>完整练习流程 UI、用户配置</td><td>2</td></tr>
+    <tr><td>D</td><td>场景 & Prompt</td><td>4 场景 × 5 职级 = 20 套模板</td><td>1</td></tr>
+    <tr><td>E</td><td>存储 & 权限</td><td>练习记录 CRUD、统计、权限管理</td><td>2</td></tr>
+    <tr><td>F</td><td>4 个页面</td><td>首页/历史/个人中心/复盘页</td><td>4</td></tr>
+  </table>
+
+  <div class="highlight-box success">
+    <strong>结果：</strong>15 个文件同时产出，App 可以跑通完整流程。因为每个 Agent 只接触自己的文件，<strong>没有任何一次修改影响到了其他模块</strong>。如果用单 Agent，这 15 个文件的相互依赖很容易在后续修改中引发连锁问题。
+  </div>
+
+  <h3>场景 2：跨模块 Bug 修复——各修各的，互不影响</h3>
+
+  <p>迭代 2 中发现 iOS 上 AI 评分服务调不通（React Native 的 <code>NSURLSession</code> 自动覆盖 HTTP Header 导致签名失败），同时语音模块的动态 require 导致 Metro 编译崩溃，设置页的 AI 服务预设需要更换。</p>
+
+  <p><strong>三个问题涉及三个模块，但修复过程完全独立：</strong></p>
+
+  <table>
+    <tr><th>研发</th><th>修复内容</th><th>修改范围</th></tr>
+    <tr><td>A</td><td>fetch → XMLHttpRequest 替换</td><td>仅 <code>ai-service/index.ts</code></td></tr>
+    <tr><td>B</td><td>去掉导致崩溃的动态 require</td><td>仅 <code>voice/index.ts</code></td></tr>
+    <tr><td>C</td><td>AI 预设改为硅基流动（免费）</td><td>仅 <code>SettingsScreen.tsx</code></td></tr>
+  </table>
+
+  <div class="highlight-box">
+    <strong>对比效果：</strong>在单 Agent 模式下，我们之前尝试让一个 AI 同时修这三个问题，结果它把三个文件搅在一起改，修好 A 的时候破坏了 C 的逻辑。Multi-Agent 模式下，三次修复互相独立，<strong>每一次只影响一个文件</strong>。
+  </div>
+
+  <h3>场景 3：跨模块功能协调——Rule 驱动的有序流程</h3>
+
+  <p>迭代 3 中，需要在设置页（研发 C 负责）调用语音模块（研发 B 负责）的 <code>setWhisperConfig()</code> 函数，同时需要修改公共文件 <code>App.tsx</code>。</p>
+
+  <p>在 Rule 的约束下，整个协调流程自动发生：</p>
+
+  <div class="case-block">
+    <div class="case-title">实际协调过程</div>
+    <p><strong>Step 1</strong>：研发 C 识别到需要调用 B 的接口，主动上报——"setWhisperConfig 属于 voice 模块，我不能直接修改"</p>
+    <p><strong>Step 2</strong>：PM 协调——让研发 B 先导出 setWhisperConfig 接口（P0）</p>
+    <p><strong>Step 3</strong>：PM 审批 App.tsx 的修改（公共文件变更审批）</p>
+    <p><strong>Step 4</strong>：研发 C 在 SettingsScreen.tsx 中调用已导出的接口（P1）</p>
+    <p><strong>结果</strong>：功能联调成功，全程零冲突。</p>
+  </div>
+
+  <p><strong>值得注意的是</strong>，这个协调不是我手动安排的——<strong>是 AI 在 Rule 的约束下自己识别出来的</strong>。它主动告诉我"这个函数不归我管，需要研发 B 先导出"。这说明 Rule 中的强约束措辞（"铁律"、"不能直接修改"）确实生效了。</p>
+
+  <div class="image-placeholder">
+    <div class="label">【配图 4：跨模块协调流程图】</div>
+    <div class="prompt">
+      <strong>AI 生图 Prompt：</strong>Workflow diagram showing cross-module collaboration in software development, three colored swimlanes (blue "Dev-B Voice", orange "Dev-C Settings", purple "PM Lead"), sequential steps: Dev-C identifies cross-module need and reports, PM coordinates and approves, Dev-B exports API, Dev-C integrates, final green checkmark "Success", swimlane diagram style with clear arrows and numbered steps, clean modern design, light background, 16:9 ratio
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 6. 分析 ==================== -->
+<div class="section" id="why">
+  <h2>六、分析：这种模式为什么有效（尤其对非研发人员）</h2>
+
+  <p>Multi-Agent 模式之所以有效，底层逻辑是<strong>用"管理方法"解决"技术问题"</strong>。以下从 6 个维度分析：</p>
+
+  <h3><span class="emoji-num">1</span> 影响范围可控——每次改动只涉及一个模块</h3>
+  <p>这是对非研发人员最大的福音。单 Agent 模式下，你不知道 AI 改了什么、改对了没有。Multi-Agent 模式下，每次只有一个模块在变化——<strong>即使你不懂代码细节，也能判断"这个改动是否在预期范围内"</strong>。</p>
+
+  <h3><span class="emoji-num">2</span> 责任归属清晰——每行代码都有"主人"</h3>
+  <p>通过 dev-history 记录，语音出问题找研发 B，评分出问题找研发 A。不需要懂代码就能定位到责任模块。</p>
+
+  <h3><span class="emoji-num">3</span> 上下文精准——AI 不再"贪多嚼不烂"</h3>
+  <p>每个 Agent 只需要加载自己模块的代码 + 依赖的接口定义，不用把整个项目塞进 context。这大大降低了 AI 因上下文溢出导致的"遗忘"和"幻觉"。</p>
+
+  <div class="metric-bar">
+    <div class="label">单 Agent context</div>
+    <div class="bar-bg">
+      <div class="bar-fill" style="width: 95%; background: linear-gradient(90deg, #f44336, #ff5722);">95% 满载</div>
+    </div>
+  </div>
+  <div class="metric-bar">
+    <div class="label">Multi-Agent 单模块</div>
+    <div class="bar-bg">
+      <div class="bar-fill" style="width: 30%; background: linear-gradient(90deg, #4caf50, #66bb6a);">~30%</div>
+    </div>
+  </div>
+
+  <h3><span class="emoji-num">4</span> Rule 的写法就是写"岗位说明书"</h3>
+  <p>不需要编程语法，用自然语言即可。"你是研发 C，只负责 PracticeScreen.tsx 和 SettingsScreen.tsx，不能修改其他文件"——这和你在工作中给同事安排任务的方式没有任何区别。</p>
+
+  <h3><span class="emoji-num">5</span> 质量有双重保障——PM 审核 + QA 测试</h3>
+  <p>PM 审核代码规范和接口一致性，QA 按模块编写测试用例做回归。公共文件变更必须经过 PM 审批，防止随意修改影响全局。</p>
+
+  <h3><span class="emoji-num">6</span> 项目记忆不丢失——dev-history 自动持久化</h3>
+  <p>无论对话中断多少次、新开多少个窗口，dev-history 始终自动加载。AI 永远知道项目的完整历史，不会重复做已有的功能。</p>
+
+  <div class="image-placeholder">
+    <div class="label">【配图 5：六大优势总结图】</div>
+    <div class="prompt">
+      <strong>AI 生图 Prompt：</strong>Hexagonal infographic with 6 benefits of multi-agent development, center hexagon says "Multi-Agent Dev", surrounding hexagons contain icons and labels: shield icon "Scope Control", people icon "Clear Ownership", brain icon "Focused Context", document icon "Plain Language Rules", checkmark icon "PM+QA Quality Gate", clock icon "Persistent Memory", purple blue green color scheme, modern tech illustration style, white background, 1:1 ratio
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 7. 对比 ==================== -->
+<div class="section" id="compare">
+  <h2>七、对比：单 Agent vs Multi-Agent 六维度</h2>
+
+  <div class="comparison">
+    <div class="col old">
+      <h4 style="color: #c62828;">单 Agent 模式</h4>
+      <ul>
+        <li>一个 AI 写所有代码</li>
+        <li>无文件边界约束</li>
+        <li>改 Bug 时经常改错文件</li>
+        <li>context 塞满整个项目</li>
+        <li>职责模糊，不知道谁负责谁</li>
+        <li>没有审核机制</li>
+      </ul>
+    </div>
+    <div class="col new">
+      <h4 style="color: #2e7d32;">Multi-Agent 协作模式</h4>
+      <ul>
+        <li>多个 Agent 各司其职</li>
+        <li>Rule 强制模块隔离</li>
+        <li>每个 Agent 只动自己的文件</li>
+        <li>每个 Agent 只需关注局部</li>
+        <li>每行代码都有明确归属</li>
+        <li>PM 审核 + QA 双重保障</li>
+      </ul>
+    </div>
+  </div>
+
+  <table>
+    <tr>
+      <th>维度</th>
+      <th>单 Agent</th>
+      <th>Multi-Agent</th>
+    </tr>
+    <tr>
+      <td>代码冲突率</td>
+      <td>高（经常改错文件）</td>
+      <td><strong>零冲突</strong>（Rule 物理隔离）</td>
+    </tr>
+    <tr>
+      <td>Bug 定位速度</td>
+      <td>慢（不知道谁改的）</td>
+      <td><strong>秒定位</strong>（责任到模块到人）</td>
+    </tr>
+    <tr>
+      <td>Context 利用率</td>
+      <td>低（塞满全量代码 95%+）</td>
+      <td><strong>高</strong>（按模块加载 ~30%）</td>
+    </tr>
+    <tr>
+      <td>可扩展性</td>
+      <td>差（文件越多越混乱）</td>
+      <td><strong>好</strong>（新增 Agent 即可）</td>
+    </tr>
+    <tr>
+      <td>知识传承</td>
+      <td>无（每次对话从头来）</td>
+      <td><strong>有</strong>（dev-history 自动记录）</td>
+    </tr>
+    <tr>
+      <td>质量保障</td>
+      <td>无（自己写自己查）</td>
+      <td><strong>PM 审核 + QA 测试</strong></td>
+    </tr>
+  </table>
+</div>
+
+<!-- ==================== 8. 避坑 ==================== -->
+<div class="section" id="pitfall">
+  <h2>八、避坑：我们踩过的 4 个典型问题</h2>
+
+  <h3>问题 1：公共文件是最大的冲突源</h3>
+  <p><code>App.tsx</code>（路由配置）、<code>types/index.ts</code>（类型定义）这类公共文件，多个 Agent 都可能需要修改。如果不加约束，后面的 Agent 会覆盖前面的改动。</p>
+  <div class="highlight-box success">
+    <strong>方案：</strong>Rule 中约定"公共文件只能由 PM 审批后修改"，并在 dev-history 中标注「PM 审批」标签。实测效果：此后零次公共文件冲突。
+  </div>
+
+  <h3>问题 2：AI 的"过度热心"需要用强措辞约束</h3>
+  <p>AI 天然有"多做一点"的倾向——让它改一个函数，它可能顺手优化旁边的代码，或者帮你改了另一个它认为有 Bug 的文件。早期 Rule 措辞比较温和（"建议只修改自己的文件"），效果不佳。</p>
+  <div class="highlight-box success">
+    <strong>方案：</strong>使用强约束措辞——"这是铁律"、"任何越界修改视为严重违规"、"发现其他模块 Bug 只能报告给 PM，不能直接改"。实测表明，措辞强度和 AI 的遵守程度正相关。
+  </div>
+
+  <h3>问题 3：跨模块依赖要在拆分时就明确接口</h3>
+  <p>如果研发 B 没有导出 <code>setWhisperConfig()</code> 接口，研发 C 就无法完成设置页的配置同步功能——但 C 又不能去改 B 的代码。</p>
+  <div class="highlight-box success">
+    <strong>方案：</strong>PM 在模块拆分时就要<strong>明确定义模块间的接口契约</strong>，写在分工表里。开发顺序按依赖关系排列：先做被依赖方（P0），再做依赖方（P1）。
+  </div>
+
+  <h3>问题 4：dev-history 必须设为 always 生效</h3>
+  <p>一开始 dev-history 不是 always 模式，新开对话时 AI "失忆"了——不知道之前做过什么，差点重复实现已有功能。</p>
+  <div class="highlight-box success">
+    <strong>方案：</strong>将 dev-history.mdc 设为 <code>alwaysApply: true</code>。每次对话自动加载，从此 AI 再也没有"失忆"过。
+  </div>
+
+  <div class="image-placeholder">
+    <div class="label">【配图 6：4 个典型问题与解决方案】</div>
+    <div class="prompt">
+      <strong>AI 生图 Prompt：</strong>Four-panel comic style illustration showing software development problems and solutions: Panel 1 two robots fighting over a shared file resolved by PM approval stamp, Panel 2 over-eager robot crossing boundary stopped by a rule barrier wall, Panel 3 two robots unable to connect solved by PM defining interface contract, Panel 4 amnesiac robot forgetting work fixed by always-on history book. Each panel has before (red tint) and after (green tint) states. Clean cartoon tech style, 16:9 ratio
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 9. 复用模板 ==================== -->
+<div class="section" id="template">
+  <h2>九、复用：可直接套用的 Rule 模板</h2>
+
+  <p>我们的 Rule 设计是<strong>完全通用的</strong>——只需要修改"负责模块"和"文件范围"就可以套用到任何项目。以下是核心模板：</p>
+
+  <h3>研发成员 Rule 模板</h3>
+
+  <pre><code># 研发成员 X Agent
+
+## 角色定位
+你是研发成员 X，只负责 PM 分配给你的特定模块。
+
+## 核心约束（最高优先级）
+### 模块隔离原则
+- 只修改 PM 分配给你的模块文件，这是铁律
+- 发现其他模块 Bug 只能报告 PM，不能直接改
+- 需要改动其他模块代码，必须向 PM 申请
+- 公共文件修改需经 PM 批准
+- 每次提交前检查变更范围，确认没有越界
+
+## 核心职责
+1. 负责分配到的模块开发
+2. 编写单元测试
+3. 提交前自测 + 变更范围确认
+4. 完成后更新 dev-history
+5. 响应 QA 反馈的问题
+
+## 协作规则
+- 需要其他模块的接口？报告 PM 协调
+- 发现其他模块 Bug？报告 PM，不要自己改
+- 有技术方案不确定？先向 PM 汇报再动手</code></pre>
+
+  <h3>PM Rule 模板（简化版）</h3>
+
+  <pre><code># PM / 组长 Agent
+
+## 角色定位
+你是研发 PM（项目经理/组长），负责整个项目的模块拆分、
+任务分配、代码审核和跨模块协调。
+
+## 核心职责
+1. 模块拆分：需求 → 独立模块 → 分工表（含文件归属）
+2. 迭代排期：按依赖关系排优先级（P0→P1→P2）
+3. 代码审核：规范性、接口正确性、耦合度
+4. 跨模块协调：识别依赖、解决冲突、审批公共文件
+
+## 公共文件管控
+- App.tsx / types/index.ts 等公共文件修改需 PM 审批
+- 审批前确认改动内容不影响其他模块</code></pre>
+
+  <h3>dev-history 模板</h3>
+
+  <pre><code># 项目开发历史记录
+## 说明
+此文件设为 alwaysApply: true，每次对话自动加载。
+AI Agent 在每次开发任务完成后，必须追加本次工作记录。
+
+## 迭代 N：[迭代名称]
+### 研发成员 X — [模块名]
+- 负责模块: [目录路径]
+- 工作内容: [具体做了什么]
+- 修改文件: [文件列表]</code></pre>
+
+  <div class="highlight-box">
+    <strong>上手建议：</strong>不需要一开始就搞 8 个角色。先用 PM + 2~3 个研发 Agent 跑通一个小功能，熟悉 Rule 机制后再逐步扩展。Rule 模板可以复制后只改"负责模块"部分，几分钟就能配置好一个新 Agent。
+  </div>
+</div>
+
+<!-- ==================== 10. 总结 ==================== -->
+<div class="section" id="summary">
+  <h2>十、总结与展望</h2>
+
+  <h3>一句话总结</h3>
+  <div class="key-insight">
+    <p><strong>Multi-Agent 协作模式的本质是：用软件工程的最佳实践（模块化、职责分离、代码审核）来约束 AI 的代码生成行为，让 AI 从"一个人乱写"变成"一个团队有序协作"。</strong></p>
+    <p style="margin-bottom: 0; margin-top: 12px;">对非研发人员来说，这意味着：<strong>你不需要懂代码，你只需要会拆任务、分工、设规矩。</strong>这些是每一个做过项目管理的人都具备的能力。</p>
+  </div>
+
+  <h3>适用场景</h3>
+  <ul style="padding-left: 20px; margin-bottom: 16px;">
+    <li><strong>中大型项目</strong>（10+ 文件，3+ 功能模块）</li>
+    <li><strong>非研发人员想独立做项目</strong>（不需要懂代码，只需要会管理分工）</li>
+    <li><strong>需要持续迭代的项目</strong>（dev-history 保证记忆延续）</li>
+    <li><strong>对代码质量有要求的项目</strong>（PM 审核 + QA 测试双重保障）</li>
+  </ul>
+
+  <hr class="divider">
+
+  <h3>展望</h3>
+  <p>当前方案是<strong>单人操控多角色</strong>（一个人在不同 Rule 间切换）。未来的进化方向包括：</p>
+  <ul style="padding-left: 20px; margin-bottom: 16px;">
+    <li><strong>真正的多 Agent 并行</strong> — 多个 AI 实例同时工作，通过共享文件系统协作</li>
+    <li><strong>自动化 PM</strong> — AI 自动分析需求、拆分模块、分配任务</li>
+    <li><strong>自动化 QA</strong> — AI 自动编写测试用例并执行回归测试</li>
+    <li><strong>Git 集成</strong> — 每个 Agent 在独立分支开发，PM Agent 负责 merge</li>
+  </ul>
+
+  <p>Multi-Agent 协作模式不是银弹，但它提供了一个清晰的框架，让 AI 辅助编程从"玩具"走向"工程化"。如果你也在用 AI 写代码且项目规模在增长，不妨试试这种方式。</p>
+
+  <div class="image-placeholder">
+    <div class="label">【配图 7：未来展望概念图】</div>
+    <div class="prompt">
+      <strong>AI 生图 Prompt：</strong>Futuristic illustration showing evolution of AI coding, left side shows present state: one human at a desk coordinating multiple AI agent avatars on screens with Rule documents floating around, right side shows future vision: multiple autonomous AI robots collaborating around a holographic code projection with git branches flowing in the air and automated testing dashboards, gradient from purple (present) to bright cyan (future), sci-fi tech style, 16:9 ratio
+    </div>
+  </div>
+
+  <div class="author-card">
+    <div class="avatar">O</div>
+    <div class="info">
+      <div class="name">Oliver Zhang</div>
+      <div>AI 研发效能实践者 | CodeBuddy 深度用户</div>
+      <div style="color: #999; margin-top: 4px;">如有问题或想讨论 Multi-Agent 开发模式，欢迎评论交流。文中的 Rule 模板可直接复用到你的项目中。</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
